@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>購買清單</title>
+<style>
+:root {
+  --bg:      #F2EDE8;
+  --surface: #FAF7F4;
+  --s2:      #EFE9E3;
+  --border:  #DDD5CC;
+  --text:    #5C5450;
+  --soft:    #9C9290;
+  --mute:    #BDB5B0;
+  --accent:  #C4967A;
+  --danger:  #C48A8A;
+  --green:   #8FAF8F;
+  --blue:    #8AA3B1;
+  --r:       16px;
+  --rs:      10px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif;
+  background: var(--bg); color: var(--text); min-height: 100dvh;
+  padding-bottom: 80px;
+}
+
+/* ── Header ── */
+.hdr {
+  position: sticky; top: 0; z-index: 10;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 16px 18px; display: flex; align-items: center; gap: 10px;
+}
+.hdr-title { font-size: 19px; font-weight: 700; letter-spacing: .3px; flex: 1; }
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 9px;
+  background: var(--s2); color: var(--soft); border: none;
+  cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center;
+  transition: background .15s;
+}
+.icon-btn:hover { background: var(--border); }
+
+/* ── Main ── */
+main { padding: 14px 14px 20px; max-width: 600px; margin: 0 auto; }
+
+/* ── Filter tabs ── */
+.tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.tab {
+  flex: 1; padding: 9px 6px; border-radius: var(--rs);
+  border: 1.5px solid var(--border); background: var(--surface);
+  font-size: 13px; color: var(--soft); font-weight: 500;
+  cursor: pointer; font-family: inherit; transition: all .15s; text-align: center;
+}
+.tab.active { background: #C4967A18; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.section-count {
+  font-size: 12px; color: var(--mute); margin-bottom: 10px;
+}
+
+/* ── Item card ── */
+.item {
+  background: var(--surface); border-radius: var(--rs); padding: 12px 13px;
+  margin-bottom: 8px; border: 1px solid var(--border);
+  transition: opacity .2s, transform .1s;
+}
+.item:active { transform: scale(.99); }
+.item.complete { opacity: .55; }
+
+.item-top { display: flex; align-items: flex-start; gap: 8px; }
+.item-name { flex: 1; font-size: 15px; font-weight: 600; line-height: 1.4; word-break: break-word; }
+.item.complete .item-name { text-decoration: line-through; color: var(--mute); }
+
+.item-actions { display: flex; gap: 3px; flex-shrink: 0; }
+.item-btn {
+  width: 26px; height: 26px; border: none; border-radius: 7px;
+  cursor: pointer; background: var(--s2); color: var(--soft);
+  font-size: 12px; display: flex; align-items: center; justify-content: center;
+  transition: background .15s;
+}
+.item-btn:hover { background: var(--border); }
+.item-btn.del:hover { background: #C48A8A18; color: var(--danger); }
+
+.item-cat {
+  display: inline-block; font-size: 11px; font-weight: 600;
+  padding: 2px 8px; border-radius: 7px; margin-top: 7px; color: #fff; opacity: .9;
+}
+
+.item-meta {
+  font-size: 12px; color: var(--soft); margin-top: 6px;
+  display: flex; gap: 12px; flex-wrap: wrap;
+}
+
+.item-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 8px;
+  cursor: pointer; border: 1.5px solid var(--border); background: var(--bg);
+  color: var(--soft); transition: all .15s; user-select: none;
+}
+.badge.on.paid   { border-color: var(--green); background: #8FAF8F18; color: var(--green); }
+.badge.on.recv   { border-color: var(--blue);  background: #8AA3B118; color: var(--blue); }
+.badge.method    { border-color: var(--accent); background: #C4967A18; color: var(--accent); cursor: default; }
+
+/* ── Empty state ── */
+.empty { text-align: center; padding: 30px 0 8px; color: var(--mute); font-size: 13px; }
+
+/* ── FAB ── */
+.fab {
+  position: fixed; bottom: 24px; right: 20px; z-index: 20;
+  width: 56px; height: 56px; border-radius: 50%;
+  background: var(--accent); color: #fff; border: none;
+  font-size: 28px; font-weight: 300; line-height: 1;
+  cursor: pointer; box-shadow: 0 4px 20px rgba(196,150,122,.45);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .15s;
+}
+.fab:active { transform: scale(.93); }
+
+/* ── Overlay & Sheet ── */
+.ov {
+  position: fixed; inset: 0; z-index: 30;
+  background: rgba(92,84,80,.3); backdrop-filter: blur(4px);
+  display: none; align-items: flex-end;
+}
+.ov.open { display: flex; }
+.sheet {
+  background: var(--surface); border-radius: 22px 22px 0 0;
+  padding: 0 18px 44px; width: 100%; max-height: 92dvh; overflow-y: auto;
+  animation: su .22s ease;
+}
+@keyframes su { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.handle { width: 36px; height: 4px; background: var(--border); border-radius: 4px; margin: 13px auto 16px; }
+.stitle { font-size: 17px; font-weight: 600; text-align: center; margin-bottom: 16px; }
+
+/* ── Form ── */
+.fg { margin-bottom: 13px; }
+.flbl { display: block; font-size: 12px; color: var(--soft); margin-bottom: 5px; }
+.finp {
+  width: 100%; background: var(--bg); border: 1.5px solid var(--border);
+  border-radius: var(--rs); padding: 11px 13px; font-size: 15px;
+  color: var(--text); outline: none; font-family: inherit; resize: none;
+  transition: border-color .2s;
+}
+.finp:focus { border-color: var(--accent); }
+
+/* Segment row */
+.trow { display: flex; gap: 8px; }
+.tbtn {
+  flex: 1; padding: 9px 6px; border-radius: var(--rs);
+  border: 1.5px solid var(--border); background: var(--bg);
+  font-size: 13px; color: var(--soft); font-weight: 500;
+  cursor: pointer; font-family: inherit; transition: all .15s;
+}
+.tbtn.at { background: #C4967A18; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.tbtn.ag { background: #8FAF8F18; border-color: var(--green);  color: var(--green);  font-weight: 600; }
+.tbtn.ab { background: #8AA3B118; border-color: var(--blue);   color: var(--blue);   font-weight: 600; }
+
+/* Category chips (selector) */
+.cchips { display: flex; flex-wrap: wrap; gap: 7px; }
+.cchip {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 9px;
+  border: 1.5px solid var(--border); background: var(--bg);
+  cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text);
+  transition: all .15s;
+}
+.cchip.active { border-color: var(--accent); background: #C4967A0f; }
+.cdot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.chip-add {
+  padding: 6px 12px; border-radius: 9px;
+  border: 1.5px dashed var(--border); background: none;
+  cursor: pointer; font-size: 13px; color: var(--accent);
+  transition: all .15s; font-family: inherit;
+}
+.chip-add:hover { background: var(--s2); }
+
+.new-cat-row { display: flex; gap: 8px; margin-top: 8px; }
+.new-cat-in {
+  flex: 1; padding: 9px 12px; border: 1.5px solid var(--border);
+  border-radius: 9px; font-size: 14px; outline: none; font-family: inherit;
+  background: var(--bg); color: var(--text);
+}
+.new-cat-in:focus { border-color: var(--accent); }
+.new-cat-ok {
+  padding: 9px 14px; border: none; border-radius: 9px;
+  background: var(--accent); color: #fff; font-size: 14px; font-weight: 600;
+  cursor: pointer; font-family: inherit;
+}
+
+/* Submit */
+.sbtn {
+  width: 100%; padding: 14px; border-radius: var(--rs); border: none;
+  background: var(--accent); color: #fff; font-size: 16px; font-weight: 600;
+  cursor: pointer; font-family: inherit; transition: opacity .15s;
+}
+.sbtn:active { opacity: .85; }
+.sbtn.sec {
+  background: none; border: 1.5px solid var(--border); color: var(--soft);
+  margin-top: 8px;
+}
+
+/* ── Toast ── */
+.toast {
+  position: fixed; top: 18px; left: 50%;
+  transform: translateX(-50%) translateY(-80px);
+  background: var(--text); color: var(--surface);
+  padding: 8px 18px; border-radius: 20px; font-size: 13px;
+  z-index: 99; transition: transform .28s ease; pointer-events: none;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <span class="hdr-title">🛒 購買清單</span>
+  <button class="icon-btn" id="backupBtn" title="備份／還原">💾</button>
+  <button class="icon-btn" id="manageCardsBtn" title="管理卡片">💳</button>
+  <button class="icon-btn" id="manageCatsBtn" title="管理分類">🏷</button>
+</header>
+
+<main>
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-filter="all">全部</button>
+    <button class="tab" data-filter="pending">待處理</button>
+    <button class="tab" data-filter="done">已完成</button>
+  </div>
+  <div class="section-count" id="itemCount"></div>
+  <div id="itemList"></div>
+</main>
+
+<button class="fab" id="fabBtn" title="新增項目">＋</button>
+<div class="toast" id="toast"></div>
+
+<!-- ── 新增 / 編輯 Sheet ── -->
+<div class="ov" id="addOv">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="stitle" id="sheetTitle">新增購買項目</div>
+
+    <div class="fg">
+      <label class="flbl">購買品項</label>
+      <input class="finp" id="itemName" placeholder="輸入品項名稱…">
+    </div>
+
+    <div class="fg">
+      <label class="flbl">類別</label>
+      <div class="cchips" id="catChips"></div>
+      <div class="new-cat-row" id="newCatRow" style="display:none">
+        <input class="new-cat-in" id="newCatIn" placeholder="新分類名稱" maxlength="10">
+        <button class="new-cat-ok" id="newCatOk">確認</button>
+      </div>
+    </div>
+
+    <div class="fg">
+      <label class="flbl">購買日期</label>
+      <input type="date" class="finp" id="itemDate">
+    </div>
+
+    <div class="fg">
+      <label class="flbl">金額</label>
+      <input type="number" class="finp" id="itemAmount" placeholder="輸入金額" min="0" step="1" inputmode="numeric">
+    </div>
+
+    <div class="fg">
+      <label class="flbl">付款方式</label>
+      <div class="trow" id="methodRow">
+        <button class="tbtn at" data-val="轉帳">轉帳</button>
+        <button class="tbtn"    data-val="刷卡">刷卡</button>
+      </div>
+    </div>
+
+    <div class="fg" id="cardField" style="display:none">
+      <label class="flbl">刷哪張卡</label>
+      <div class="cchips" id="cardChips"></div>
+      <div class="new-cat-row" id="newCardRow" style="display:none">
+        <input class="new-cat-in" id="newCardIn" placeholder="新卡片名稱" maxlength="10">
+        <button class="new-cat-ok" id="newCardOk">確認</button>
+      </div>
+    </div>
+
+    <div class="fg">
+      <label class="flbl">是否已付款</label>
+      <div class="trow" id="paidRow">
+        <button class="tbtn ag" data-val="1">已付款</button>
+        <button class="tbtn"    data-val="0">未付款</button>
+      </div>
+    </div>
+
+    <div class="fg">
+      <label class="flbl">是否已收到貨物</label>
+      <div class="trow" id="recvRow">
+        <button class="tbtn ab" data-val="1">已到貨</button>
+        <button class="tbtn"    data-val="0">未到貨</button>
+      </div>
+    </div>
+
+    <button class="sbtn" id="submitBtn">新增</button>
+    <button class="sbtn sec" id="cancelBtn">取消</button>
+  </div>
+</div>
+
+<!-- ── 管理分類 Modal ── -->
+<div class="ov" id="mgrOv" style="align-items:center; justify-content:center;">
+  <div class="sheet" style="border-radius:22px; max-width:340px; padding:20px;">
+    <div class="stitle" style="margin-bottom:14px;">🏷 管理分類</div>
+    <ul id="mgrList" style="list-style:none;"></ul>
+    <div class="new-cat-row">
+      <input class="new-cat-in" id="mgrIn" placeholder="新增分類名稱" maxlength="10">
+      <button class="new-cat-ok" id="mgrOk">新增</button>
+    </div>
+    <button class="sbtn sec" id="mgrClose" style="margin-top:12px">關閉</button>
+  </div>
+</div>
+
+<!-- ── 管理卡片 Modal ── -->
+<div class="ov" id="mgrCardOv" style="align-items:center; justify-content:center;">
+  <div class="sheet" style="border-radius:22px; max-width:340px; padding:20px;">
+    <div class="stitle" style="margin-bottom:14px;">💳 管理卡片</div>
+    <ul id="mgrCardList" style="list-style:none;"></ul>
+    <div class="new-cat-row">
+      <input class="new-cat-in" id="mgrCardIn" placeholder="新增卡片名稱" maxlength="10">
+      <button class="new-cat-ok" id="mgrCardOk">新增</button>
+    </div>
+    <button class="sbtn sec" id="mgrCardClose" style="margin-top:12px">關閉</button>
+  </div>
+</div>
+
+<!-- ── 備份／還原 Modal ── -->
+<div class="ov" id="backupOv" style="align-items:center; justify-content:center;">
+  <div class="sheet" style="border-radius:22px; max-width:340px; padding:20px;">
+    <div class="stitle" style="margin-bottom:14px;">💾 備份／還原</div>
+    <p style="font-size:13px; color:var(--soft); line-height:1.6; margin-bottom:16px;">
+      匯出可把目前所有品項、分類、卡片存成一個檔案；匯入會用檔案內容<b>覆蓋</b>目前的資料。
+    </p>
+    <button class="sbtn" id="exportBtn">📤 匯出資料（下載檔案）</button>
+    <button class="sbtn sec" id="importBtn">📥 匯入資料（選擇檔案）</button>
+    <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+    <button class="sbtn sec" id="backupClose" style="margin-top:8px">關閉</button>
+  </div>
+</div>
+
+<script>
+// ── 設計色盤 ────────────────────────────────────
+const PALETTE = [
+  '#C4967A','#C48A8A','#8FAF8F','#8AA3B1',
+  '#A8A87E','#B89DB3','#D4A96A','#89A89B','#C4A882','#9A8FAF'
+];
+
+// ── 資料 ────────────────────────────────────────
+const KEY = 'purchase_list_v1';
+
+function load() {
+  try {
+    const r = localStorage.getItem(KEY);
+    if (r) {
+      const s = JSON.parse(r);
+      if (!s.cards) s.cards = [];
+      return s;
+    }
+  } catch {}
+  return {
+    categories: [
+      { id: 'c0', name: '日用品', color: PALETTE[0] },
+      { id: 'c1', name: '3C',    color: PALETTE[3] },
+      { id: 'c2', name: '服飾',  color: PALETTE[5] },
+    ],
+    cards: [],
+    items: []
+  };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function uid()  { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function getCat(id)  { return state.categories.find(c => c.id === id) || null; }
+function getCard(id) { return state.cards.find(c => c.id === id) || null; }
+function fmtMoney(n) { return Number(n).toLocaleString('zh-Hant'); }
+
+let state = load();
+let currentFilter = 'all';
+
+// ── Toast ────────────────────────────────────────
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+// ── 渲染清單 ──────────────────────────────────────
+function render() {
+  let items = state.items;
+  if (currentFilter === 'pending') items = items.filter(i => !(i.paid && i.received));
+  if (currentFilter === 'done')    items = items.filter(i => i.paid && i.received);
+
+  document.getElementById('itemCount').textContent = `共 ${items.length} 項`;
+
+  document.getElementById('itemList').innerHTML = items.length
+    ? items.map(i => {
+        const cat = getCat(i.catId);
+        const catBadge = cat
+          ? `<span class="item-cat" style="background:${cat.color}">${esc(cat.name)}</span>`
+          : '';
+        const complete = i.paid && i.received;
+        const card = i.method === '刷卡' ? getCard(i.cardId) : null;
+        const methodLabel = i.method === '刷卡'
+          ? `💳 ${card ? esc(card.name) : '刷卡'}`
+          : '🏦 轉帳';
+        const metaParts = [];
+        if (i.date) metaParts.push(`📅 ${i.date}`);
+        if (i.amount) metaParts.push(`$${fmtMoney(i.amount)}`);
+        const metaHtml = metaParts.length ? `<div class="item-meta">${metaParts.join('　')}</div>` : '';
+        return `
+        <div class="item${complete ? ' complete' : ''}" data-id="${i.id}">
+          <div class="item-top">
+            <div class="item-name">${esc(i.name)}</div>
+            <div class="item-actions">
+              <button class="item-btn" data-action="edit" title="編輯">✎</button>
+              <button class="item-btn del" data-action="del" title="刪除">✕</button>
+            </div>
+          </div>
+          ${catBadge}
+          ${metaHtml}
+          <div class="item-badges">
+            <span class="badge method">${methodLabel}</span>
+            <span class="badge${i.paid ? ' on paid' : ''}" data-action="togglePaid">${i.paid ? '💰 已付款' : '💰 未付款'}</span>
+            <span class="badge${i.received ? ' on recv' : ''}" data-action="toggleRecv">${i.received ? '📦 已到貨' : '📦 未到貨'}</span>
+          </div>
+        </div>`;
+      }).join('')
+    : `<div class="empty">目前沒有項目</div>`;
+}
+
+// ── 事件委派（清單操作）──────────────────────────
+document.getElementById('itemList').addEventListener('click', e => {
+  const card = e.target.closest('.item[data-id]');
+  if (!card) return;
+  const id = card.dataset.id;
+  const action = e.target.closest('[data-action]')?.dataset.action;
+  if (!action) return;
+  const idx = state.items.findIndex(i => i.id === id);
+  if (idx < 0) return;
+
+  if (action === 'edit') {
+    openEditSheet(state.items[idx]);
+    return;
+  } else if (action === 'del') {
+    if (!confirm('確定刪除這個項目？')) return;
+    state.items.splice(idx, 1);
+    showToast('已刪除');
+  } else if (action === 'togglePaid') {
+    state.items[idx].paid = !state.items[idx].paid;
+    showToast(state.items[idx].paid ? '已標記為已付款' : '已標記為未付款');
+  } else if (action === 'toggleRecv') {
+    state.items[idx].received = !state.items[idx].received;
+    showToast(state.items[idx].received ? '已標記為已到貨' : '已標記為未到貨');
+  }
+  save();
+  render();
+});
+
+// ── Tabs ──────────────────────────────────────────
+document.querySelectorAll('#tabs .tab').forEach(tab => {
+  tab.onclick = () => {
+    currentFilter = tab.dataset.filter;
+    document.querySelectorAll('#tabs .tab').forEach(t => t.classList.toggle('active', t === tab));
+    render();
+  };
+});
+
+// ── 新增 / 編輯 Sheet ──────────────────────────────
+let selCatId   = null;
+let selCardId  = null;
+let selMethod  = '轉帳';
+let selPaid    = false;
+let selRecv    = false;
+let newCatOpen  = false;
+let newCardOpen = false;
+let editingId   = null;
+
+function renderCatChips() {
+  const chips = state.categories.map(c => `
+    <div class="cchip${selCatId === c.id ? ' active' : ''}" data-cat="${c.id}">
+      <span class="cdot" style="background:${c.color}"></span>${esc(c.name)}
+    </div>`
+  ).join('');
+  document.getElementById('catChips').innerHTML = chips +
+    `<button class="chip-add" id="chipAddBtn">＋ 新分類</button>`;
+
+  document.querySelectorAll('.cchip[data-cat]').forEach(chip => {
+    chip.onclick = () => { selCatId = chip.dataset.cat; renderCatChips(); };
+  });
+  document.getElementById('chipAddBtn').onclick = () => {
+    newCatOpen = !newCatOpen;
+    document.getElementById('newCatRow').style.display = newCatOpen ? 'flex' : 'none';
+    if (newCatOpen) document.getElementById('newCatIn').focus();
+  };
+}
+
+function renderCardChips() {
+  const chips = state.cards.map(c => `
+    <div class="cchip${selCardId === c.id ? ' active' : ''}" data-card="${c.id}">${esc(c.name)}</div>`
+  ).join('');
+  document.getElementById('cardChips').innerHTML = chips +
+    `<button class="chip-add" id="chipAddCardBtn">＋ 新卡片</button>`;
+
+  document.querySelectorAll('.cchip[data-card]').forEach(chip => {
+    chip.onclick = () => { selCardId = chip.dataset.card; renderCardChips(); };
+  });
+  document.getElementById('chipAddCardBtn').onclick = () => {
+    newCardOpen = !newCardOpen;
+    document.getElementById('newCardRow').style.display = newCardOpen ? 'flex' : 'none';
+    if (newCardOpen) document.getElementById('newCardIn').focus();
+  };
+}
+
+function updateCardFieldVisibility() {
+  document.getElementById('cardField').style.display = selMethod === '刷卡' ? 'block' : 'none';
+}
+
+function setSegment(rowId, cls, val) {
+  document.querySelectorAll(`#${rowId} .tbtn`).forEach(b => {
+    b.className = 'tbtn' + (b.dataset.val === String(val) ? ' ' + cls : '');
+  });
+}
+
+document.querySelectorAll('#methodRow .tbtn').forEach(btn => {
+  btn.onclick = () => {
+    selMethod = btn.dataset.val;
+    setSegment('methodRow', 'at', selMethod);
+    updateCardFieldVisibility();
+    if (selMethod === '刷卡' && !selCardId) selCardId = state.cards[0]?.id ?? null;
+    renderCardChips();
+  };
+});
+document.querySelectorAll('#paidRow .tbtn').forEach(btn => {
+  btn.onclick = () => { selPaid = btn.dataset.val === '1'; setSegment('paidRow', 'ag', selPaid ? '1' : '0'); };
+});
+document.querySelectorAll('#recvRow .tbtn').forEach(btn => {
+  btn.onclick = () => { selRecv = btn.dataset.val === '1'; setSegment('recvRow', 'ab', selRecv ? '1' : '0'); };
+});
+
+function openSheet() {
+  editingId = null;
+  selCatId  = state.categories[0]?.id ?? null;
+  selCardId = state.cards[0]?.id ?? null;
+  selMethod = '轉帳';
+  selPaid   = false;
+  selRecv   = false;
+  newCatOpen  = false;
+  newCardOpen = false;
+  document.getElementById('itemName').value = '';
+  document.getElementById('itemDate').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('itemAmount').value = '';
+  document.getElementById('newCatRow').style.display = 'none';
+  document.getElementById('newCatIn').value = '';
+  document.getElementById('newCardRow').style.display = 'none';
+  document.getElementById('newCardIn').value = '';
+  document.getElementById('sheetTitle').textContent = '新增購買項目';
+  document.getElementById('submitBtn').textContent = '新增';
+  setSegment('methodRow', 'at', selMethod);
+  setSegment('paidRow', 'ag', '0');
+  setSegment('recvRow', 'ab', '0');
+  updateCardFieldVisibility();
+  renderCatChips();
+  renderCardChips();
+  document.getElementById('addOv').classList.add('open');
+  setTimeout(() => document.getElementById('itemName').focus(), 80);
+}
+
+function openEditSheet(item) {
+  editingId = item.id;
+  selCatId  = item.catId;
+  selCardId = item.cardId ?? (state.cards[0]?.id ?? null);
+  selMethod = item.method;
+  selPaid   = item.paid;
+  selRecv   = item.received;
+  newCatOpen  = false;
+  newCardOpen = false;
+  document.getElementById('itemName').value = item.name;
+  document.getElementById('itemDate').value = item.date || new Date().toISOString().slice(0, 10);
+  document.getElementById('itemAmount').value = item.amount ?? '';
+  document.getElementById('newCatRow').style.display = 'none';
+  document.getElementById('newCatIn').value = '';
+  document.getElementById('newCardRow').style.display = 'none';
+  document.getElementById('newCardIn').value = '';
+  document.getElementById('sheetTitle').textContent = '編輯購買項目';
+  document.getElementById('submitBtn').textContent = '儲存';
+  setSegment('methodRow', 'at', selMethod);
+  setSegment('paidRow', 'ag', selPaid ? '1' : '0');
+  setSegment('recvRow', 'ab', selRecv ? '1' : '0');
+  updateCardFieldVisibility();
+  renderCatChips();
+  renderCardChips();
+  document.getElementById('addOv').classList.add('open');
+  setTimeout(() => document.getElementById('itemName').focus(), 80);
+}
+
+function closeSheet() { document.getElementById('addOv').classList.remove('open'); }
+
+document.getElementById('fabBtn').onclick   = openSheet;
+document.getElementById('cancelBtn').onclick = closeSheet;
+document.getElementById('addOv').onclick = e => {
+  if (e.target === document.getElementById('addOv')) closeSheet();
+};
+
+// 新增分類
+function createCat(name) {
+  if (!name.trim()) return null;
+  if (state.categories.some(c => c.name === name)) { showToast('分類已存在'); return null; }
+  const color  = PALETTE[state.categories.length % PALETTE.length];
+  const newCat = { id: uid(), name, color };
+  state.categories.push(newCat);
+  save();
+  return newCat;
+}
+
+document.getElementById('newCatOk').onclick = () => {
+  const cat = createCat(document.getElementById('newCatIn').value.trim());
+  if (!cat) return;
+  selCatId   = cat.id;
+  newCatOpen = false;
+  document.getElementById('newCatRow').style.display = 'none';
+  document.getElementById('newCatIn').value = '';
+  renderCatChips();
+  showToast(`已新增分類「${cat.name}」`);
+};
+document.getElementById('newCatIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('newCatOk').click();
+});
+
+// 新增卡片（在 sheet 中）
+function createCard(name) {
+  if (!name.trim()) return null;
+  if (state.cards.some(c => c.name === name)) { showToast('卡片已存在'); return null; }
+  const newCard = { id: uid(), name };
+  state.cards.push(newCard);
+  save();
+  return newCard;
+}
+
+document.getElementById('newCardOk').onclick = () => {
+  const card = createCard(document.getElementById('newCardIn').value.trim());
+  if (!card) return;
+  selCardId   = card.id;
+  newCardOpen = false;
+  document.getElementById('newCardRow').style.display = 'none';
+  document.getElementById('newCardIn').value = '';
+  renderCardChips();
+  showToast(`已新增卡片「${card.name}」`);
+};
+document.getElementById('newCardIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('newCardOk').click();
+});
+
+// 提交（新增或編輯）
+document.getElementById('submitBtn').onclick = () => {
+  const name   = document.getElementById('itemName').value.trim();
+  const date   = document.getElementById('itemDate').value;
+  const amount = document.getElementById('itemAmount').value;
+  if (!name) { document.getElementById('itemName').focus(); return; }
+
+  if (editingId) {
+    const it = state.items.find(i => i.id === editingId);
+    if (it) {
+      it.name = name;
+      it.catId = selCatId;
+      it.date = date;
+      it.amount = amount === '' ? null : Number(amount);
+      it.method = selMethod;
+      it.cardId = selMethod === '刷卡' ? selCardId : null;
+      it.paid = selPaid;
+      it.received = selRecv;
+    }
+    showToast('已儲存 ✓');
+  } else {
+    state.items.push({
+      id: uid(), name, catId: selCatId,
+      date, amount: amount === '' ? null : Number(amount),
+      method: selMethod, cardId: selMethod === '刷卡' ? selCardId : null,
+      paid: selPaid, received: selRecv, createdAt: new Date().toISOString()
+    });
+    showToast('已新增 ✓');
+  }
+  save();
+  render();
+  closeSheet();
+};
+document.getElementById('itemName').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('submitBtn').click();
+});
+
+// ── 管理分類 ──────────────────────────────────────
+function renderMgr() {
+  document.getElementById('mgrList').innerHTML = state.categories.map(c => `
+    <li style="display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border);">
+      <span class="cdot" style="background:${c.color}"></span>
+      <span style="flex:1; font-size:14px; font-weight:500;">${esc(c.name)}</span>
+      <button class="item-btn del" data-delcat="${c.id}" title="刪除">✕</button>
+    </li>`
+  ).join('');
+
+  document.querySelectorAll('[data-delcat]').forEach(btn => {
+    btn.onclick = () => {
+      const cat = getCat(btn.dataset.delcat);
+      if (!cat) return;
+      const used = state.items.filter(i => i.catId === cat.id).length;
+      const msg  = used
+        ? `「${cat.name}」有 ${used} 個項目，刪除後這些項目將無分類。確定刪除？`
+        : `確定刪除分類「${cat.name}」？`;
+      if (!confirm(msg)) return;
+      state.categories = state.categories.filter(c => c.id !== cat.id);
+      state.items.forEach(i => { if (i.catId === cat.id) i.catId = null; });
+      save();
+      renderMgr();
+      render();
+      showToast(`已刪除「${cat.name}」`);
+    };
+  });
+}
+
+document.getElementById('manageCatsBtn').onclick = () => {
+  document.getElementById('mgrIn').value = '';
+  renderMgr();
+  document.getElementById('mgrOv').classList.add('open');
+};
+document.getElementById('mgrClose').onclick = () => {
+  document.getElementById('mgrOv').classList.remove('open');
+  renderCatChips();
+};
+document.getElementById('mgrOv').onclick = e => {
+  if (e.target === document.getElementById('mgrOv')) document.getElementById('mgrClose').click();
+};
+
+document.getElementById('mgrOk').onclick = () => {
+  const cat = createCat(document.getElementById('mgrIn').value.trim());
+  if (!cat) return;
+  document.getElementById('mgrIn').value = '';
+  renderMgr();
+  showToast(`已新增分類「${cat.name}」`);
+};
+document.getElementById('mgrIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('mgrOk').click();
+});
+
+// ── 管理卡片 ──────────────────────────────────────
+function renderMgrCards() {
+  document.getElementById('mgrCardList').innerHTML = state.cards.map(c => `
+    <li style="display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border);">
+      <span style="flex:1; font-size:14px; font-weight:500;">${esc(c.name)}</span>
+      <button class="item-btn del" data-delcard="${c.id}" title="刪除">✕</button>
+    </li>`
+  ).join('') || `<div class="empty" style="padding:10px 0">尚未新增卡片</div>`;
+
+  document.querySelectorAll('[data-delcard]').forEach(btn => {
+    btn.onclick = () => {
+      const card = getCard(btn.dataset.delcard);
+      if (!card) return;
+      const used = state.items.filter(i => i.cardId === card.id).length;
+      const msg  = used
+        ? `「${card.name}」有 ${used} 個項目使用，刪除後這些項目將顯示為「刷卡」。確定刪除？`
+        : `確定刪除卡片「${card.name}」？`;
+      if (!confirm(msg)) return;
+      state.cards = state.cards.filter(c => c.id !== card.id);
+      state.items.forEach(i => { if (i.cardId === card.id) i.cardId = null; });
+      save();
+      renderMgrCards();
+      render();
+      showToast(`已刪除「${card.name}」`);
+    };
+  });
+}
+
+document.getElementById('manageCardsBtn').onclick = () => {
+  document.getElementById('mgrCardIn').value = '';
+  renderMgrCards();
+  document.getElementById('mgrCardOv').classList.add('open');
+};
+document.getElementById('mgrCardClose').onclick = () => {
+  document.getElementById('mgrCardOv').classList.remove('open');
+  renderCardChips();
+};
+document.getElementById('mgrCardOv').onclick = e => {
+  if (e.target === document.getElementById('mgrCardOv')) document.getElementById('mgrCardClose').click();
+};
+
+document.getElementById('mgrCardOk').onclick = () => {
+  const card = createCard(document.getElementById('mgrCardIn').value.trim());
+  if (!card) return;
+  document.getElementById('mgrCardIn').value = '';
+  renderMgrCards();
+  showToast(`已新增卡片「${card.name}」`);
+};
+document.getElementById('mgrCardIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('mgrCardOk').click();
+});
+
+// ── 備份／還原 ────────────────────────────────────
+document.getElementById('backupBtn').onclick = () => {
+  document.getElementById('backupOv').classList.add('open');
+};
+document.getElementById('backupClose').onclick = () => {
+  document.getElementById('backupOv').classList.remove('open');
+};
+document.getElementById('backupOv').onclick = e => {
+  if (e.target === document.getElementById('backupOv')) document.getElementById('backupClose').click();
+};
+
+document.getElementById('exportBtn').onclick = () => {
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `購買清單備份_${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast('已匯出備份檔案');
+};
+
+document.getElementById('importBtn').onclick = () => {
+  document.getElementById('importFile').click();
+};
+document.getElementById('importFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); } catch {
+      showToast('檔案格式錯誤，無法匯入');
+      e.target.value = '';
+      return;
+    }
+    if (!data || !Array.isArray(data.items) || !Array.isArray(data.categories)) {
+      showToast('檔案內容不是有效的備份資料');
+      e.target.value = '';
+      return;
+    }
+    if (!confirm('匯入後將覆蓋目前所有資料，確定要繼續嗎？')) {
+      e.target.value = '';
+      return;
+    }
+    state = {
+      categories: data.categories,
+      cards: Array.isArray(data.cards) ? data.cards : [],
+      items: data.items
+    };
+    save();
+    render();
+    e.target.value = '';
+    document.getElementById('backupOv').classList.remove('open');
+    showToast('已匯入資料 ✓');
+  };
+  reader.readAsText(file);
+});
+
+// ── 初始化 ────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
