@@ -64,6 +64,19 @@ main { padding: 14px 14px 20px; max-width: 600px; margin: 0 auto; }
   font-weight: 600; cursor: pointer; font-family: inherit; padding: 0;
 }
 
+/* ── Filter panel (inline) ── */
+.filter-panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--rs); padding: 10px 12px; margin-bottom: 12px;
+}
+.filter-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.filter-row + .filter-row { border-top: 1px solid var(--border); }
+.filter-label {
+  font-size: 12px; color: var(--soft); font-weight: 600; flex-shrink: 0; width: 32px;
+}
+.filter-row .cchips { flex: 1; gap: 6px; }
+.filter-row .cchip { padding: 5px 10px; font-size: 12.5px; }
+
 /* ── Item card ── */
 .item {
   background: var(--surface); border-radius: var(--rs); padding: 12px 13px;
@@ -229,8 +242,23 @@ main { padding: 14px 14px 20px; max-width: 600px; margin: 0 auto; }
 <main>
   <div class="tabs" id="toolbar">
     <button class="tab" id="sortBtn">📅 日期新→舊</button>
-    <button class="tab" id="filterBtn">🔎 篩選</button>
   </div>
+
+  <div class="filter-panel">
+    <div class="filter-row">
+      <span class="filter-label">類別</span>
+      <div class="cchips" id="filterCatChips"></div>
+    </div>
+    <div class="filter-row">
+      <span class="filter-label">付款</span>
+      <div class="cchips" id="filterPaidChips"></div>
+    </div>
+    <div class="filter-row">
+      <span class="filter-label">到貨</span>
+      <div class="cchips" id="filterRecvChips"></div>
+    </div>
+  </div>
+
   <div class="section-count">
     <span id="itemCount"></span>
     <button class="reset-link" id="resetFilterBtn" style="display:none">清除篩選</button>
@@ -349,40 +377,6 @@ main { padding: 14px 14px 20px; max-width: 600px; margin: 0 auto; }
   </div>
 </div>
 
-<!-- ── 篩選 Sheet ── -->
-<div class="ov" id="filterOv">
-  <div class="sheet">
-    <div class="handle"></div>
-    <div class="stitle">🔎 篩選條件</div>
-
-    <div class="fg">
-      <label class="flbl">類別</label>
-      <div class="cchips" id="filterCatChips"></div>
-    </div>
-
-    <div class="fg">
-      <label class="flbl">付款狀態</label>
-      <div class="trow" id="filterPaidRow">
-        <button class="tbtn at" data-val="all">全部</button>
-        <button class="tbtn" data-val="paid">已付款</button>
-        <button class="tbtn" data-val="unpaid">未付款</button>
-      </div>
-    </div>
-
-    <div class="fg">
-      <label class="flbl">到貨狀態</label>
-      <div class="trow" id="filterRecvRow">
-        <button class="tbtn at" data-val="all">全部</button>
-        <button class="tbtn" data-val="received">已到貨</button>
-        <button class="tbtn" data-val="unreceived">未到貨</button>
-      </div>
-    </div>
-
-    <button class="sbtn" id="filterDoneBtn">完成</button>
-    <button class="sbtn sec" id="filterResetBtn">重置條件</button>
-  </div>
-</div>
-
 <script>
 // ── 設計色盤 ────────────────────────────────────
 const PALETTE = [
@@ -461,7 +455,6 @@ function render() {
 
   document.getElementById('itemCount').textContent = `共 ${items.length} 項`;
   document.getElementById('resetFilterBtn').style.display = hasActiveFilter() ? 'inline' : 'none';
-  document.getElementById('filterBtn').classList.toggle('active', hasActiveFilter());
 
   document.getElementById('itemList').innerHTML = items.length
     ? items.map(i => {
@@ -537,62 +530,58 @@ document.getElementById('sortBtn').onclick = () => {
   render();
 };
 
-// ── 篩選 Sheet ────────────────────────────────────
-function renderFilterCatChips() {
-  const allChip = `<div class="cchip${filterCatId === null ? ' active' : ''}" data-filtercat="__all__">全部</div>`;
-  const chips = state.categories.map(c => `
+// ── 篩選面板（直接點選）────────────────────────────
+function renderFilterPanel() {
+  // 類別
+  const allCatChip = `<div class="cchip${filterCatId === null ? ' active' : ''}" data-filtercat="__all__">全部</div>`;
+  const catChips = state.categories.map(c => `
     <div class="cchip${filterCatId === c.id ? ' active' : ''}" data-filtercat="${c.id}">
       <span class="cdot" style="background:${c.color}"></span>${esc(c.name)}
     </div>`
   ).join('');
-  document.getElementById('filterCatChips').innerHTML = allChip + chips;
-
+  document.getElementById('filterCatChips').innerHTML = allCatChip + catChips;
   document.querySelectorAll('#filterCatChips [data-filtercat]').forEach(chip => {
     chip.onclick = () => {
       filterCatId = chip.dataset.filtercat === '__all__' ? null : chip.dataset.filtercat;
-      renderFilterCatChips();
+      renderFilterPanel();
+      render();
+    };
+  });
+
+  // 付款狀態
+  const paidOpts = [['all', '全部'], ['paid', '已付款'], ['unpaid', '未付款']];
+  document.getElementById('filterPaidChips').innerHTML = paidOpts.map(([val, label]) =>
+    `<div class="cchip${filterPaid === val ? ' active' : ''}" data-filterpaid="${val}">${label}</div>`
+  ).join('');
+  document.querySelectorAll('#filterPaidChips [data-filterpaid]').forEach(chip => {
+    chip.onclick = () => {
+      filterPaid = chip.dataset.filterpaid;
+      renderFilterPanel();
+      render();
+    };
+  });
+
+  // 到貨狀態
+  const recvOpts = [['all', '全部'], ['received', '已到貨'], ['unreceived', '未到貨']];
+  document.getElementById('filterRecvChips').innerHTML = recvOpts.map(([val, label]) =>
+    `<div class="cchip${filterRecv === val ? ' active' : ''}" data-filterrecv="${val}">${label}</div>`
+  ).join('');
+  document.querySelectorAll('#filterRecvChips [data-filterrecv]').forEach(chip => {
+    chip.onclick = () => {
+      filterRecv = chip.dataset.filterrecv;
+      renderFilterPanel();
       render();
     };
   });
 }
 
-document.querySelectorAll('#filterPaidRow .tbtn').forEach(btn => {
-  btn.onclick = () => {
-    filterPaid = btn.dataset.val;
-    setSegment('filterPaidRow', 'at', filterPaid);
-    render();
-  };
-});
-document.querySelectorAll('#filterRecvRow .tbtn').forEach(btn => {
-  btn.onclick = () => {
-    filterRecv = btn.dataset.val;
-    setSegment('filterRecvRow', 'at', filterRecv);
-    render();
-  };
-});
-
-document.getElementById('filterBtn').onclick = () => {
-  renderFilterCatChips();
-  setSegment('filterPaidRow', 'at', filterPaid);
-  setSegment('filterRecvRow', 'at', filterRecv);
-  document.getElementById('filterOv').classList.add('open');
-};
-document.getElementById('filterDoneBtn').onclick = () => {
-  document.getElementById('filterOv').classList.remove('open');
-};
-document.getElementById('filterOv').onclick = e => {
-  if (e.target === document.getElementById('filterOv')) document.getElementById('filterDoneBtn').click();
-};
-document.getElementById('filterResetBtn').onclick = () => {
+document.getElementById('resetFilterBtn').onclick = () => {
   filterCatId = null;
   filterPaid  = 'all';
   filterRecv  = 'all';
-  renderFilterCatChips();
-  setSegment('filterPaidRow', 'at', filterPaid);
-  setSegment('filterRecvRow', 'at', filterRecv);
+  renderFilterPanel();
   render();
 };
-document.getElementById('resetFilterBtn').onclick = () => document.getElementById('filterResetBtn').click();
 
 // ── 新增 / 編輯 Sheet ──────────────────────────────
 let selCatId   = null;
@@ -749,6 +738,7 @@ document.getElementById('newCatOk').onclick = () => {
   document.getElementById('newCatRow').style.display = 'none';
   document.getElementById('newCatIn').value = '';
   renderCatChips();
+  renderFilterPanel();
   showToast(`已新增分類「${cat.name}」`);
 };
 document.getElementById('newCatIn').addEventListener('keydown', e => {
@@ -837,8 +827,10 @@ function renderMgr() {
       if (!confirm(msg)) return;
       state.categories = state.categories.filter(c => c.id !== cat.id);
       state.items.forEach(i => { if (i.catId === cat.id) i.catId = null; });
+      if (filterCatId === cat.id) filterCatId = null;
       save();
       renderMgr();
+      renderFilterPanel();
       render();
       showToast(`已刪除「${cat.name}」`);
     };
@@ -863,6 +855,7 @@ document.getElementById('mgrOk').onclick = () => {
   if (!cat) return;
   document.getElementById('mgrIn').value = '';
   renderMgr();
+  renderFilterPanel();
   showToast(`已新增分類「${cat.name}」`);
 };
 document.getElementById('mgrIn').addEventListener('keydown', e => {
@@ -974,7 +967,11 @@ document.getElementById('importFile').addEventListener('change', e => {
       cards: Array.isArray(data.cards) ? data.cards : [],
       items: data.items
     };
+    filterCatId = null;
+    filterPaid  = 'all';
+    filterRecv  = 'all';
     save();
+    renderFilterPanel();
     render();
     e.target.value = '';
     document.getElementById('backupOv').classList.remove('open');
@@ -985,6 +982,7 @@ document.getElementById('importFile').addEventListener('change', e => {
 
 // ── 初始化 ────────────────────────────────────────
 updateSortBtnLabel();
+renderFilterPanel();
 render();
 </script>
 </body>
