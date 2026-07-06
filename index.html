@@ -453,7 +453,8 @@ function getFilteredSortedItems() {
 function render() {
   const items = getFilteredSortedItems();
 
-  document.getElementById('itemCount').textContent = `共 ${items.length} 項`;
+  const total = items.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+  document.getElementById('itemCount').textContent = `共 ${items.length} 項　總金額 $${fmtMoney(total)}`;
   document.getElementById('resetFilterBtn').style.display = hasActiveFilter() ? 'inline' : 'none';
 
   document.getElementById('itemList').innerHTML = items.length
